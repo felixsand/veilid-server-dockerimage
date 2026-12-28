@@ -21,9 +21,10 @@ CERTBOT_BIN="${CERTBOT_BIN:-/usr/bin/certbot}"
 RENEW_CHECK_SECONDS="${RENEW_CHECK_SECONDS:-43200}"
 CERT_RETRY_SECONDS="${CERT_RETRY_SECONDS:-300}"
 STORAGE_LIMIT_MB="${STORAGE_LIMIT_MB:-9000}"
+MAX_CONNECTIONS="${MAX_CONNECTIONS:-256}"
 ENABLE_UDP="${ENABLE_UDP:-true}"
 VEILID_LOG_LEVEL="${VEILID_LOG_LEVEL:-info}"
-export DOMAIN TLS_DIR ACME_WEBROOT STORAGE_LIMIT_MB ENABLE_UDP VEILID_LOG_LEVEL
+export DOMAIN TLS_DIR ACME_WEBROOT STORAGE_LIMIT_MB MAX_CONNECTIONS ENABLE_UDP VEILID_LOG_LEVEL
 unset LOG_LEVEL || true
 
 for number in "$RENEW_CHECK_SECONDS" "$CERT_RETRY_SECONDS" "$STORAGE_LIMIT_MB"; do
@@ -32,6 +33,7 @@ for number in "$RENEW_CHECK_SECONDS" "$CERT_RETRY_SECONDS" "$STORAGE_LIMIT_MB"; 
   esac
   (( 10#$number > 0 )) || { log 'Intervals and storage limit must be positive integers'; exit 1; }
 done
+[[ "$MAX_CONNECTIONS" =~ ^[1-9][0-9]*$ ]] || { log 'MAX_CONNECTIONS must be a positive decimal integer without leading zeros'; exit 1; }
 case "$ENABLE_UDP" in true|false) ;; *) log 'ENABLE_UDP must be true or false'; exit 1 ;; esac
 (( 10#$CERT_RETRY_SECONDS >= 60 )) || { log 'CERT_RETRY_SECONDS must be at least 60'; exit 1; }
 
@@ -109,7 +111,7 @@ cert_loop() {
 }
 
 start_veilid() {
-  envsubst '$DOMAIN $TLS_DIR $STORAGE_LIMIT_MB $ENABLE_UDP $VEILID_LOG_LEVEL' \
+  envsubst '$DOMAIN $TLS_DIR $STORAGE_LIMIT_MB $MAX_CONNECTIONS $ENABLE_UDP $VEILID_LOG_LEVEL' \
     < "$TEMPLATE" > "$VEILID_CONF.tmp"
   chmod 600 "$VEILID_CONF.tmp"
   mv "$VEILID_CONF.tmp" "$VEILID_CONF"

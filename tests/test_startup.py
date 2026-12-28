@@ -16,6 +16,12 @@ def executable(path, text):
 
 class StartupTests(unittest.TestCase):
     def test_first_certificate_starts_veilid(self):
+        self.check_startup(None, 256)
+
+    def test_custom_max_connections(self):
+        self.check_startup("512", 512)
+
+    def check_startup(self, max_connections, expected_max_connections):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             bin_dir = root / "bin"
@@ -34,7 +40,8 @@ class StartupTests(unittest.TestCase):
             executable(bin_dir / "envsubst", """#!/usr/bin/env python3
 import os, re, sys
 s = sys.stdin.read()
-s = re.sub(r'\\$\\{([A-Za-z_][A-Za-z_0-9]*)\\}', lambda m: os.environ.get(m[1], ''), s)
+allowed = set(re.findall(r'\\$([A-Za-z_][A-Za-z_0-9]*)', sys.argv[1]))
+s = re.sub(r'\\$\\{([A-Za-z_][A-Za-z_0-9]*)\\}', lambda m: os.environ.get(m[1], '') if m[1] in allowed else m[0], s)
 sys.stdout.write(s)
 """)
             executable(bin_dir / "fake-certbot", """#!/usr/bin/env python3
@@ -61,6 +68,9 @@ sys.exit(2)
                        CERTBOT_BIN=str(bin_dir / "fake-certbot"), START_MARKER=str(root / "started"),
                        FIX_CERT=str(cert), FIX_KEY=str(key_sec1), RENEW_CHECK_SECONDS="120",
                        READY_FILE=str(root / "ready"))
+            env.pop("MAX_CONNECTIONS", None)
+            if max_connections is not None:
+                env["MAX_CONNECTIONS"] = max_connections
             process = subprocess.Popen(["bash", str(ROOT / "entrypoint.sh")], env=env,
                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                        text=True, start_new_session=True)
@@ -80,6 +90,7 @@ sys.exit(2)
                 config = (root / "veilid" / "veilid-server.conf").read_text()
                 self.assertIn("wss://node.example.com:8443/ws", config)
                 self.assertIn("limit_mb: 9000", config)
+                self.assertIn(f"    max_connections: {expected_max_connections}\n", config)
                 self.assertIn("allow_insecure_fallback: true", config)
             finally:
                 os.killpg(process.pid, signal.SIGTERM)
@@ -88,6 +99,17 @@ sys.exit(2)
                 except subprocess.TimeoutExpired:
                     os.killpg(process.pid, signal.SIGKILL)
                     process.communicate()
+
+    def test_invalid_max_connections_fails_fast(self):
+        for value in ("0", "-1", "abc", "1.5", "0512", "512\n    upnp: true"):
+            with self.subTest(value=value):
+                env = dict(os.environ, DOMAIN="node.example.com", ACME_EMAIL="user@example.com",
+                           MAX_CONNECTIONS=value)
+                result = subprocess.run(["bash", str(ROOT / "entrypoint.sh")], env=env,
+                                        capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("MAX_CONNECTIONS must be a positive decimal integer",
+                              result.stdout + result.stderr)
 
     def test_invalid_domain_fails_fast(self):
         env = dict(os.environ, DOMAIN="not a hostname", ACME_EMAIL="user@example.com")

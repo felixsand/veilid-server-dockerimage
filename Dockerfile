@@ -34,6 +34,7 @@ RUN chmod 0555 /usr/local/bin/entrypoint.sh /usr/local/bin/http-handler.sh \
 
 ENV TEMPLATE=/etc/veilid/veilid-server.conf.template \
     STORAGE_LIMIT_MB=9000 \
+    MAX_CONNECTIONS=256 \
     ENABLE_UDP=true \
     VEILID_LOG_LEVEL=info \
     ACME_STAGING=true

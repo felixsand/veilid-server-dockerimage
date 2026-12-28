@@ -4,6 +4,7 @@ core:
     directory: "/data/veilid"
     limit_mb: ${STORAGE_LIMIT_MB}
   network:
+    max_connections: ${MAX_CONNECTIONS}
     upnp: false
     detect_address_changes: true
     tls:

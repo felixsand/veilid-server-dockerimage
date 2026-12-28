@@ -72,10 +72,13 @@ A public hostname must resolve to the machine receiving TCP port 80 for HTTP-01.
 | `ACME_EMAIL` | required | Contact email for the ACME account. |
 | `ACME_STAGING` | `true` | `true` uses Let's Encrypt staging; set `false` for production. |
 | `STORAGE_LIMIT_MB` | `9000` | Veilid storage budget in MiB, not a filesystem quota. |
+| `MAX_CONNECTIONS` | `256` | Maximum total Veilid network connections (`core.network.max_connections`); positive decimal integer without leading zeros, subject to Veilid’s supported range. |
 | `ENABLE_UDP` | `true` | Enables UDP peer transport on port 5150. |
 | `VEILID_LOG_LEVEL` | `info` | Veilid log level: off, error, warn, info, debug, or trace. |
 | `RENEW_CHECK_SECONDS` | `43200` | Seconds between successful renewal checks. |
 | `CERT_RETRY_SECONDS` | `300` | Retry delay after a failure; minimum 60 seconds. |
+
+To increase the total connection limit, set `MAX_CONNECTIONS=512` in your `.env` file or hosting provider’s container environment and recreate/redeploy the container using the updated image and existing persistent volume. Leaving it unset (or empty) retains the default of 256. Higher limits can increase memory, CPU, bandwidth and file descriptor usage. This setting does not change per-IP limits or guarantee a particular number of event participants. Run `nodeinfo` in `veilid-cli` and check the connection table’s configured maximum after deployment.
 
 ## Inspect the node
 
